@@ -1,5 +1,11 @@
 *.zip
 output/
 dataset/
-
-
+__pycache__/
+scripts/__pycache__/
+results/
+results_*/
+output_*/
+logs/
+logs_*/
+build/

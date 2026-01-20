@@ -21,5 +21,5 @@ int main(int argc, char *argv[])
     right_dir_path = argv[3];
     calib_file_path = argv[4];
 
-        return 0;
+    return 0;
 }
