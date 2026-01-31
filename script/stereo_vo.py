@@ -8,6 +8,8 @@ from utils import (
     FeatureMatcher,
     compute_pose,
     compute_pose_pnp,
+    compute_pose_weighted_fusion,
+    compute_pose_with_ransac_icp,
     get_3D_points,
     get_keypoints_and_descriptors,
     get_projection_matrix,
@@ -44,7 +46,7 @@ def main_hybrid(left_dir_path, right_dir_path, P_left, P_right, config) -> list:
         "right_desc": None,
     }
 
-    matcher = FeatureMatcher(type="BF", descriptor_type=descriptor_type)
+    matcher = FeatureMatcher(type="BF", descriptor_type=config["type"])
 
     for left_image_path, right_image_path in zip(left_dir_path, right_dir_path):
 
@@ -112,23 +114,12 @@ def main_hybrid(left_dir_path, right_dir_path, P_left, P_right, config) -> list:
         curr_3D_points = curr_3D_points[valid_mask]
         prev_3D_points = prev_3D_points[valid_mask]
 
-        # Estimation using procrustes analysis
-        transformation_matrix = compute_pose(curr_3D_points, prev_3D_points)
-
-        # Estimation using PnP
         prev_2D_points = np.array([p.pt for p in prev_left_points], dtype=np.float32)[
             valid_mask
         ]
 
-        rvec_init = cv2.Rodrigues(transformation_matrix[:3, :3])[0]
-        tvec_init = transformation_matrix[:3, 3].reshape(3, 1)
-
-        transformation_matrix = compute_pose_pnp(
-            curr_3D_points,
-            prev_2D_points,
-            P_left[:3, :3],
-            rvec_init,
-            tvec_init,
+        transformation_matrix = compute_pose_weighted_fusion(
+            curr_3D_points, prev_3D_points, prev_2D_points, P_left[:3, :3]
         )
 
         new_pose = trajectory[-1] @ transformation_matrix
@@ -152,7 +143,7 @@ def main_procrustes(left_dir_path, right_dir_path, P_left, P_right, config) -> l
         "right_desc": None,
     }
 
-    matcher = FeatureMatcher(type="BF", descriptor_type=descriptor_type)
+    matcher = FeatureMatcher(type="BF", descriptor_type=config["type"])
 
     for left_image_path, right_image_path in zip(left_dir_path, right_dir_path):
         left_image = load_image(left_image_path)
@@ -243,7 +234,7 @@ def main_pnp(left_dir_path, right_dir_path, P_left, P_right, config) -> list:
         "right_desc": None,
     }
 
-    matcher = FeatureMatcher(type="BF", descriptor_type=descriptor_type)
+    matcher = FeatureMatcher(type="BF", descriptor_type=config["type"])
 
     for left_image_path, right_image_path in zip(left_dir_path, right_dir_path):
         left_image = load_image(left_image_path)

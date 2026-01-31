@@ -1,0 +1,36 @@
+[
+  {
+    "arguments": [
+      "/nix/store/vr15iyyykg9zai6fpgvhcgyw7gckl78w-gcc-wrapper-14.3.0/bin/g++",
+      "-c",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-Iinclude",
+      "-I/nix/store/y7b2f4yky77wqmfp6phdpqy2zywxhc9b-opencv-4.12.0/include/opencv4",
+      "-o",
+      "build/stereo",
+      "src/stereo.cpp"
+    ],
+    "directory": "/home/caio/git_projects/stereo-VO",
+    "file": "/home/caio/git_projects/stereo-VO/src/stereo.cpp",
+    "output": "/home/caio/git_projects/stereo-VO/build/stereo"
+  },
+  {
+    "arguments": [
+      "/nix/store/vr15iyyykg9zai6fpgvhcgyw7gckl78w-gcc-wrapper-14.3.0/bin/g++",
+      "-c",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-Iinclude",
+      "-I/nix/store/y7b2f4yky77wqmfp6phdpqy2zywxhc9b-opencv-4.12.0/include/opencv4",
+      "-o",
+      "build/stereo",
+      "src/helper.cpp"
+    ],
+    "directory": "/home/caio/git_projects/stereo-VO",
+    "file": "/home/caio/git_projects/stereo-VO/src/helper.cpp",
+    "output": "/home/caio/git_projects/stereo-VO/build/stereo"
+  }
+]

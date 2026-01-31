@@ -46,6 +46,22 @@ def compute_disparity_map(
     return disparity_map
 
 
+def ensure_proper_rotation(R):
+    """
+    Garante que matriz é rotação válida (det=1, ortogonal).
+    """
+    # Re-ortogonaliza usando SVD
+    U, S, Vt = np.linalg.svd(R)
+    R_ortho = U @ Vt
+
+    # Garante det = 1
+    if np.linalg.det(R_ortho) < 0:
+        Vt[2, :] *= -1
+        R_ortho = U @ Vt
+
+    return R_ortho
+
+
 def get_keypoints_and_descriptors(
     image: np.ndarray, type: str = "ORB", max_features: int = 1500
 ):
@@ -62,6 +78,82 @@ def get_keypoints_and_descriptors(
     else:
         raise ValueError(f"Unsupported feature type: {type}")
     return keypoints, descriptors
+
+
+def compute_pose_with_ransac_icp(src_points, dst_points):
+    """
+    Usa RANSAC + ICP embutido do OpenCV.
+    """
+    src = src_points.astype(np.float32).reshape(-1, 1, 3)
+    dst = dst_points.astype(np.float32).reshape(-1, 1, 3)
+
+    retval, transform, inliers = cv2.estimateAffine3D(
+        src, dst, ransacThreshold=0.5, confidence=0.99
+    )
+
+    if not retval:
+        # Fallback para Procrustes
+        print("RANSAC ICP falhou, usando Procrustes como fallback.")
+        return compute_pose(src_points, dst_points)
+
+    R = transform[:3, :3]
+    t = transform[:3, 3]
+    R_valid = ensure_proper_rotation(R)
+
+    T = np.eye(4)
+    T[:3, :3] = R_valid
+    T[:3, 3] = t
+
+    return T
+
+
+def compute_pose_weighted_fusion(curr_3D, prev_3D, prev_2D, K):
+    """
+    Combina Procrustes e PnP com pesos adaptativos.
+    """
+
+    # Método 1: Procrustes (3D-3D)
+    T_procrustes = compute_pose_with_ransac_icp(curr_3D, prev_3D)
+
+    # Método 2: PnP (3D-2D)
+    T_pnp, inliers_pnp = compute_pose_pnp(curr_3D, prev_2D, K)
+
+    if T_pnp is None:
+        return T_procrustes
+
+    # Calcula confiança de cada método
+    # Procrustes: baseado em distribuição dos pontos
+    spread_3d = np.std(curr_3D, axis=0).mean()
+    confidence_procrustes = min(1.0, spread_3d / 10.0)  # Normaliza
+
+    # PnP: baseado em inliers
+    inlier_ratio = (
+        np.sum(inliers_pnp) / len(curr_3D) if inliers_pnp is not None else 0.5
+    )
+    confidence_pnp = inlier_ratio
+
+    # Pesos normalizados
+    total_conf = confidence_procrustes + confidence_pnp
+    w_procrustes = confidence_procrustes / total_conf
+    w_pnp = confidence_pnp / total_conf
+
+    # Fusão: média ponderada de translação
+    t_fused = w_procrustes * T_procrustes[:3, 3] + w_pnp * T_pnp[:3, 3]
+
+    # Fusão: SLERP de rotação
+    from scipy.spatial.transform import Rotation, Slerp
+
+    R_procrustes = Rotation.from_matrix(ensure_proper_rotation(T_procrustes[:3, :3]))
+    R_pnp = Rotation.from_matrix(ensure_proper_rotation(T_pnp[:3, :3]))
+
+    slerp = Slerp([0, 1], Rotation.concatenate([R_procrustes, R_pnp]))
+    R_fused = slerp(w_pnp)  # Interpola
+
+    T_fused = np.eye(4)
+    T_fused[:3, :3] = ensure_proper_rotation(R_fused.as_matrix())
+    T_fused[:3, 3] = t_fused
+
+    return T_fused
 
 
 class FeatureMatcher:
@@ -235,7 +327,7 @@ def compute_pose_pnp(
     transformation_matrix[:3, :3] = R
     transformation_matrix[:3, 3] = tvec.flatten()
 
-    return transformation_matrix
+    return transformation_matrix, inliers
 
 
 def visualize_matches(
