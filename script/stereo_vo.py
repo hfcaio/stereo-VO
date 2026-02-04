@@ -315,6 +315,14 @@ def main_pnp(left_dir_path, right_dir_path, P_left, P_right, config) -> list:
 
 if __name__ == "__main__":
 
+    if len(sys.argv) != 7:
+        print(
+            "Usage: python stereo_vo.py <left_dir> <right_dir> <calib_file> <output_dir> <descriptor_type> <pose_method>"
+        )
+        print("descriptor_type: SIFT or ORB")
+        print("pose_method: procrustes, pnp, or hybrid")
+        sys.exit(1)
+
     left_dir_path = Path(sys.argv[1])
     right_dir_path = Path(sys.argv[2])
     calib_file_path = Path(sys.argv[3])

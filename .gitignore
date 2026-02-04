@@ -9,3 +9,4 @@ output_*/
 logs/
 logs_*/
 build/
+.cache/
